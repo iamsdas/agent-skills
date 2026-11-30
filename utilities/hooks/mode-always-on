@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# SessionStart hook for the utilities plugin: always-on response modes.
+#
+# For each skill in this plugin, if the flag file
+#   ${CLAUDE_CONFIG_DIR:-~/.claude}/.<skill-name>-always
+# exists, inject that skill's body (frontmatter stripped) as session context.
+# Opt-in only: no flag, no output. Runs on startup, resume, clear and compact,
+# so a mode survives compaction instead of drifting off.
+#
+#   touch ~/.claude/.i-have-adhd-always   # on
+#   rm    ~/.claude/.i-have-adhd-always   # off
+#
+# Never blocks session start: every failure path exits 0.
+# Pattern adapted from ayghri/i-have-adhd hooks/always-on.sh
+# (MIT License, Copyright (c) 2026 Ayoub Ghriss).
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)" || exit 0
+PLUGIN_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)" || exit 0
+CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+
+# Print a file without its leading YAML frontmatter. An unterminated fence is
+# not frontmatter, so the whole file is kept unless a closing --- exists.
+strip_frontmatter() {
+  awk '
+    NR == FNR {
+      if (NR == 1 && $0 ~ /^---[[:space:]]*$/) { in_fm = 1; next }
+      if (in_fm && $0 ~ /^---[[:space:]]*$/)   { in_fm = 0; closed = 1 }
+      next
+    }
+    FNR == 1 { strip = closed }
+    strip && FNR == 1 && $0 ~ /^---[[:space:]]*$/ { skipping = 1; next }
+    skipping && $0 ~ /^---[[:space:]]*$/          { skipping = 0; next }
+    !skipping { print }
+  ' "$1" "$1"
+}
+
+for skill_md in "${PLUGIN_ROOT}"/skills/*/SKILL.md; do
+  [ -f "$skill_md" ] || continue
+  name="$(basename "$(dirname "$skill_md")")"
+  flag="${CLAUDE_DIR}/.${name}-always"
+  [ -f "$flag" ] || continue
+  body="$(strip_frontmatter "$skill_md")" || continue
+  printf '%s MODE ACTIVE (always-on). The ruleset below applies to every response. The skill'"'"'s own off-phrase turns it off for this session; delete %s to turn always-on off for good.\n\n%s\n\n' \
+    "$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')" "$flag" "$body"
+done
+
+exit 0

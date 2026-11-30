@@ -3,7 +3,7 @@
 A marketplace of Claude Code skills and subagents, organized into three plugins:
 
 - **`development/`** — skills and subagents for the full feature/bugfix lifecycle: scoping, building, testing, reviewing, and shipping.
-- **`utilities/`** — general-purpose helpers: meta-skills for authoring skills/agents, conversation tooling, and integrations.
+- **`utilities/`** — general-purpose helpers: meta-skills for authoring skills/agents, conversation tooling, response modes (`caveman`, `i-have-adhd`; `touch ~/.claude/.<mode>-always` keeps one on for every session), and integrations.
 - **`ui/`** — frontend work: building UI that doesn't look generated, diagnosing why something looks wrong, exploring design options, and staying inside a codebase's existing conventions.
 
 This README explains **which skill to reach for**, **what order they chain in**, and **which are used passively** (auto-invoked by Claude rather than chosen by you).
@@ -122,4 +122,5 @@ Skills here borrow structure and ideas from prior art. Where something is derive
 | [jakubkrehel/make-interfaces-feel-better](https://github.com/jakubkrehel/make-interfaces-feel-better) | The authoring pattern: name constants instead of adjectives, state the failure mode inside each anti-rule, and scope every rule with when it stops applying. |
 | [anthropics/claude-code](https://github.com/anthropics/claude-code) (`frontend-design`) | Its taxonomy of AI-design tells — the reflexes that make generated UI read as templated. |
 | [t3dotgg/tstack](https://github.com/t3dotgg/tstack) (MIT) | `babysitting-pull-requests` and its `pr-wait` script (copied verbatim with the license notice), `modernizing-pull-requests`, the problem-first summary and why-titles in `creating-pull-requests`, and the proof and ask-via-question rules in `building-with-subagent`. Its multi-model review skills (`council`, `sol-loop`) and the autonomous-merge `full-send` were deliberately *not* carried over. |
+| [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) (MIT) | The `i-have-adhd` response mode (rules, break-the-rules cases, pre-send check), and the opt-in flag-file SessionStart hook (`utilities/hooks/mode-always-on`) that keeps a mode on across sessions and compaction, now shared with `caveman`. Its multi-harness packaging, translations and Python eval harness were deliberately *not* carried over. |
 | [obra/superpowers](https://github.com/obra/superpowers) | The TDD-for-skills method used to build these (baseline first, write against observed failures, retest), and much of `development/` and `utilities/`. |
