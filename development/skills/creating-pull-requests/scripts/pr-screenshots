@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Upload screenshots for a PR body and print the markdown that embeds them.
+#
+# Usage: pr-screenshots [--key NAME] FILE...
+#   Run inside the repo checkout. FILE is any image/video (png, jpg, gif, mp4...).
+#
+# The files go into a commit on branch pr-assets/<key> (default key: the
+# current branch). That commit has no parent in the code history, so it never
+# appears in the PR diff, and the working tree, index and HEAD are not touched.
+# It is pushed with your normal git credentials. Each URL is pinned to the
+# commit sha, so a later upload never changes an image already in a PR body.
+# github.com/<repo>/raw/... links render for anyone who can read the repo,
+# private repos included.
+set -euo pipefail
+
+key=""
+if [[ "${1:-}" == "--key" ]]; then key="$2"; shift 2; fi
+[[ $# -gt 0 ]] || { echo "usage: pr-screenshots [--key NAME] FILE..." >&2; exit 2; }
+
+git rev-parse --git-dir >/dev/null
+[[ -n "$key" ]] || key="$(git rev-parse --abbrev-ref HEAD)"
+key="${key//[^A-Za-z0-9._\/-]/-}"
+ref="refs/heads/pr-assets/$key"
+remote="${PR_ASSETS_REMOTE:-origin}"
+repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+
+# Start from the existing asset branch, if any, so earlier files stay in the tree.
+parent=""
+if git fetch -q "$remote" "$ref" 2>/dev/null; then parent="$(git rev-parse FETCH_HEAD)"; fi
+
+entries=""
+if [[ -n "$parent" ]]; then entries="$(git ls-tree "$parent")"; fi
+names=()
+for f in "$@"; do
+  [[ -f "$f" ]] || { echo "not a file: $f" >&2; exit 1; }
+  name="$(basename "$f")"
+  blob="$(git hash-object -w -- "$f")"
+  # drop any older entry of the same name, then add this one
+  entries="$(printf '%s\n' "$entries" | awk -v n="$name" -F'\t' 'NF && $2 != n')"
+  entries="$(printf '%s\n100644 blob %s\t%s' "$entries" "$blob" "$name")"
+  names+=("$name")
+done
+
+tree="$(printf '%s\n' "$entries" | sed '/^$/d' | git mktree)"
+msg="Screenshots for $key"
+if [[ -n "$parent" ]]; then
+  commit="$(git commit-tree "$tree" -p "$parent" -m "$msg")"
+else
+  commit="$(git commit-tree "$tree" -m "$msg")"
+fi
+git push -q "$remote" "$commit:$ref"
+
+for name in "${names[@]}"; do
+  url="https://github.com/$repo/raw/$commit/$name"
+  case "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')" in
+    *.mp4|*.mov|*.webm) echo "$url" ;;   # a bare video URL on its own line plays inline
+    *) echo "![${name%.*}]($url)" ;;
+  esac
+done

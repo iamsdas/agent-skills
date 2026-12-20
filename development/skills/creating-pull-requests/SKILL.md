@@ -1,6 +1,6 @@
 ---
 name: creating-pull-requests
-description: Use when opening a pull request, pushing a branch for review, or running `gh pr create` - ensures the PR body has a summary, a visual section with a mermaid diagram of the changes, a usage guide, and a test plan
+description: Use when opening a pull request, pushing a branch for review, or running `gh pr create` - ensures the PR body has a summary, a visual section with a mermaid diagram of the changes (plus embedded screenshots for UI changes), a usage guide, and a test plan
 ---
 
 # Creating Pull Requests
@@ -59,7 +59,19 @@ The Visuals section MUST contain a mermaid diagram (GitHub renders ```mermaid fe
 | Data model / schema / type relationships | `erDiagram` or `classDiagram` |
 | State machine, status transitions | `stateDiagram-v2` |
 
-Diagram the **delta** — what this PR adds or rewires — not the entire system. If the change is purely textual (docs, config) and has no flow worth drawing, replace the diagram with a screenshot placeholder and say so.
+Diagram the **delta** — what this PR adds or rewires — not the entire system. If the change is purely textual (docs, config) and has no flow worth drawing, say so in place of the diagram.
+
+### Step 4b: Screenshots for UI Changes
+
+A change someone can see (layout, styling, a new control, a changed message) gets a screenshot in Visuals, before/after when there is a "before". `gh` cannot attach images, and GitHub's drag-and-drop upload needs a browser session, so don't look for an upload flag. Use the bundled script instead. It commits the files to a side branch `pr-assets/<current-branch>`, with no parent in the code history so it never shows in the PR diff, pushes it with your normal git credentials, and prints one markdown line per file:
+
+```bash
+<skill-dir>/scripts/pr-screenshots before.png after.png
+# ![before](https://github.com/<owner>/<repo>/raw/<sha>/before.png)
+# ![after](https://github.com/<owner>/<repo>/raw/<sha>/after.png)
+```
+
+Paste those lines into the body. Run it from inside the repo checkout; it leaves the working tree, index and HEAD alone. URLs are pinned to the commit, so uploading again later (pass `--key NAME` to pick another branch name) never breaks an image already in a body. For a fork you can't push to, set `PR_ASSETS_REMOTE` to a remote you can push to. Give files descriptive names (`composer-narrow-after.png`), because the name becomes the alt text. If the push is refused, say so in Visuals and list the local screenshot paths. Don't silently drop the screenshot.
 
 **The Visuals section is a glance, not documentation.** Its job is to orient a reviewer in a few seconds, not to reconstruct every decision in the PR. A wall of large or deep diagrams overwhelms the reader as badly as no diagram at all. Keep it small, and enforce these:
 
@@ -112,8 +124,8 @@ If the user asked for the PR to be watched through CI and review, continue with 
 
 ## Visuals
 
-<Mermaid diagram of the change. For UI changes, also add a screenshot:
-"![description](paste-image-url)".>
+<Mermaid diagram of the change. For UI changes, also the lines that
+scripts/pr-screenshots printed (Step 4b).>
 
 ​```mermaid
 flowchart TD
@@ -160,6 +172,7 @@ If nothing new is user-invocable, say so.>
 ## Red Flags
 
 - About to run `gh pr create` without a mermaid diagram in the body → stop, add it.
+- UI change and you captured a screenshot but the body has no image → run `scripts/pr-screenshots`; "can't attach it" is not true.
 - Diagram has two+ subgraphs side by side, uses `LR`, or crams URLs/env vars into node labels → it will overflow horizontally; split it into separate top-down diagrams first.
 - Diagram runs more than ~5 levels deep, or the PR has two+ diagrams → you're overwhelming the reader; trim depth and cut down to a single diagram (keep a second only if it's a true before/after), prose covers the rest.
 - Test Plan with no concrete steps → reviewers can't reproduce; write real steps.
