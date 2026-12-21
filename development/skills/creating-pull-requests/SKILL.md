@@ -1,6 +1,6 @@
 ---
 name: creating-pull-requests
-description: Use when opening a pull request, pushing a branch for review, or running `gh pr create` - ensures the PR body has a summary, a visual section with a mermaid diagram of the changes (plus embedded screenshots for UI changes), a usage guide, and a test plan
+description: Use when opening a pull request, pushing a branch for review, or running `gh pr create` - ensures the PR body has a summary, a visual section with a mermaid diagram of the changes (plus screenshots or a flow recording for UI changes, sized to the change), a usage guide, and a test plan
 ---
 
 # Creating Pull Requests
@@ -61,20 +61,43 @@ The Visuals section MUST contain a mermaid diagram (GitHub renders ```mermaid fe
 
 Diagram the **delta** — what this PR adds or rewires — not the entire system. If the change is purely textual (docs, config) and has no flow worth drawing, say so in place of the diagram.
 
-### Step 4b: Screenshots for UI Changes
+### Step 4b: Pick the Media, Then Go All the Way
 
-A change someone can see (layout, styling, a new control, a changed message) gets an **after** screenshot in Visuals: the change itself, running. The after shot is the one that matters. A "before" is optional context and only worth adding next to an after, cropped to the same region at the same size so the two compare at a glance.
+Judge what the diff changes for someone using the product, then pick **one** tier. The question is "what would a reviewer have to run the branch to see?", and the media should answer it so they don't have to.
 
-**Capture the after yourself, on the built branch.** Launch the app with the project's own run/launch skill (or the `run` skill), get to the screen the change touches, and screenshot it. A screenshot the user pasted into the chat is almost always the *before*: it shows the bug they asked you to fix, not your fix.
+| Tier | When | What goes in Visuals |
+|---|---|---|
+| **No media** | Nothing visible changed: backend, refactor, tests, build, docs, or a change a still can't show (an a11y label, a perf gain below what you can see) | Just the diagram. Say in one line why there's no screenshot |
+| **After only** | Something new with no prior state: a new screen, panel, dialog or control | The new UI, running |
+| **Before / after pair** | A static change to existing UI: spacing, type, colour, layout, copy, icon, a fixed rendering bug | Two screenshots of the same region, same state, same size, in a two-column table |
+| **Flow recording** | The change happens over time or across steps: an interaction, animation, transition, drag, loading or error sequence, or a new multi-step feature | A short GIF of the flow on the branch. Add a before recording only when the old behaviour was broken in motion |
 
-**A before-only Visuals section is a failure, not a partial pass.** It shows the reviewer the broken state and makes them run the branch to see the fix, which is the work the screenshot was meant to save. If you cannot get an after shot (the app won't launch here, the screen needs data or an account you don't have), stop before opening the PR and tell the user what blocked you, so they can capture it or tell you to go ahead without one. Never open the PR with the after shot left as a "reviewer should check" item in the Test Plan.
+When two tiers fit, take the higher one. A new feature with a workflow is a recording, not a screenshot of its first screen.
 
-`gh` cannot attach images, and GitHub's drag-and-drop upload needs a browser session, so don't look for an upload flag. Use the bundled script instead. It commits the files to a side branch `pr-assets/<current-branch>`, with no parent in the code history so it never shows in the PR diff, pushes it with your normal git credentials, and prints one markdown line per file:
+**Going all the way** means the tier you picked is complete, not just started:
+
+- **Capture from the built branch yourself.** Launch the app with the project's run/launch skill (or the `run` skill) and go to the screen the change touches. A screenshot the user pasted into the chat shows the bug, so treat it as the *before*. It never stands in for the after.
+- **Show the state that changed.** If the fix is in a hover, an error, a narrow window, dark mode or a long list, capture that state, not the default one. If the change covers several states (both themes, a running and a done row), show each.
+- **Crop to the change.** Use a region a reviewer can read at GitHub's width, not a full 4K desktop with the change in one corner. Before and after use the identical crop.
+- **Make recordings tight.** Keep them 5–20 s, starting at the entry point and ending once the result shows. Cut dead time, keep the cursor visible, and stay under ~10 MB. Record with whatever drives the app (Playwright's `recordVideo`, the cmux or terminal browser, `screencapture -v` on macOS), then convert to GIF (`ffmpeg`, `gifski`). GitHub plays a GIF inline. An `.mp4` pushed through the script below shows up only as a link, so attach it next to the GIF if quality matters, never in place of it.
+
+**Half-done media is a failure, not a partial pass.** A before shot with no after, or a still of a flow that only makes sense in motion, makes the reviewer run the branch anyway, which is the work the media was meant to save. If you can't capture the tier the change needs (the app won't launch here, the screen needs data or an account you don't have), stop before opening the PR and tell the user what blocked you. They can capture it, or tell you to go ahead without it. Never open the PR with the capture left as a "reviewer should check" item in the Test Plan.
+
+**Uploading.** `gh` cannot attach files, and GitHub's drag-and-drop upload needs a browser session, so don't look for an upload flag. Use the bundled script instead. It commits the files to a side branch `pr-assets/<current-branch>`, with no parent in the code history so it never shows in the PR diff, pushes it with your normal git credentials, and prints one markdown line per file:
 
 ```bash
-<skill-dir>/scripts/pr-screenshots before.png after.png
+<skill-dir>/scripts/pr-screenshots before.png after.png flow.gif
 # ![before](https://github.com/<owner>/<repo>/raw/<sha>/before.png)
 # ![after](https://github.com/<owner>/<repo>/raw/<sha>/after.png)
+# ![flow](https://github.com/<owner>/<repo>/raw/<sha>/flow.gif)
+```
+
+Put a before/after pair side by side:
+
+```markdown
+| Before | After |
+|---|---|
+| ![before](…/before.png) | ![after](…/after.png) |
 ```
 
 Paste those lines into the body. Run it from inside the repo checkout; it leaves the working tree, index and HEAD alone. URLs are pinned to the commit, so uploading again later (pass `--key NAME` to pick another branch name) never breaks an image already in a body. For a fork you can't push to, set `PR_ASSETS_REMOTE` to a remote you can push to. Give files descriptive names (`composer-narrow-after.png`), because the name becomes the alt text. If the push is refused, say so in Visuals and list the local screenshot paths. Don't silently drop the screenshot.
@@ -130,9 +153,9 @@ If the user asked for the PR to be watched through CI and review, continue with 
 
 ## Visuals
 
-<Mermaid diagram of the change. For UI changes, also the after screenshot
-(optionally with a matching before), as the lines scripts/pr-screenshots
-printed (Step 4b).>
+<Mermaid diagram of the change. For visible changes, also the media tier
+from Step 4b (after only, before/after table, or flow GIF), as the lines
+scripts/pr-screenshots printed.>
 
 ​```mermaid
 flowchart TD
@@ -159,7 +182,7 @@ If nothing new is user-invocable, say so.>
 |---|---|
 | Title | Repo convention, says why it matters |
 | Summary | Problem first, then the fix; impact over file list |
-| Visuals | A mermaid diagram of the delta (+ an after screenshot for UI, taken from the running branch) |
+| Visuals | A mermaid diagram of the delta, plus media for the tier the change needs: none, after only, before/after pair, or flow GIF (Step 4b) |
 | Usage | Concrete invocation or "not user-invocable" |
 | Test Plan | Checklist of automated + manual verification |
 
@@ -176,12 +199,14 @@ If nothing new is user-invocable, say so.>
 - **Heredoc PR bodies** — backticks and mermaid fences break; use `--body-file`.
 - **Claiming verified without running tests** — run them in Step 2 first.
 - **Before-only screenshots** — reusing the user's pasted screenshot of the bug and calling it Visuals. The reviewer needs to see the fix; capture the after from the running branch.
+- **Wrong tier** — a still of an animation or a multi-step flow, or a screenshot for a backend change that looks the same as before. Match the media to what changed (Step 4b).
 
 ## Red Flags
 
 - About to run `gh pr create` without a mermaid diagram in the body → stop, add it.
 - UI change and you captured a screenshot but the body has no image → run `scripts/pr-screenshots`; "can't attach it" is not true.
 - UI change and the only image is a "before", or the Test Plan says "not yet observed in the running app" → stop. Launch the branch and capture the after, or ask the user before opening.
+- The change is an interaction, animation or multi-step flow and Visuals has only stills → record the flow as a GIF.
 - Diagram has two+ subgraphs side by side, uses `LR`, or crams URLs/env vars into node labels → it will overflow horizontally; split it into separate top-down diagrams first.
 - Diagram runs more than ~5 levels deep, or the PR has two+ diagrams → you're overwhelming the reader; trim depth and cut down to a single diagram (keep a second only if it's a true before/after), prose covers the rest.
 - Test Plan with no concrete steps → reviewers can't reproduce; write real steps.

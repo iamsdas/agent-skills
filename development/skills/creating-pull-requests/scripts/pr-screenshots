@@ -53,7 +53,7 @@ git push -q "$remote" "$commit:$ref"
 for name in "${names[@]}"; do
   url="https://github.com/$repo/raw/$commit/$name"
   case "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')" in
-    *.mp4|*.mov|*.webm) echo "$url" ;;   # a bare video URL on its own line plays inline
+    *.mp4|*.mov|*.webm) echo "[▶ ${name%.*} (video)]($url)" ;;   # repo-hosted video doesn't play inline; embed a GIF beside it
     *) echo "![${name%.*}]($url)" ;;
   esac
 done
