@@ -63,7 +63,13 @@ Diagram the **delta** — what this PR adds or rewires — not the entire system
 
 ### Step 4b: Screenshots for UI Changes
 
-A change someone can see (layout, styling, a new control, a changed message) gets a screenshot in Visuals, before/after when there is a "before". `gh` cannot attach images, and GitHub's drag-and-drop upload needs a browser session, so don't look for an upload flag. Use the bundled script instead. It commits the files to a side branch `pr-assets/<current-branch>`, with no parent in the code history so it never shows in the PR diff, pushes it with your normal git credentials, and prints one markdown line per file:
+A change someone can see (layout, styling, a new control, a changed message) gets an **after** screenshot in Visuals: the change itself, running. The after shot is the one that matters. A "before" is optional context and only worth adding next to an after, cropped to the same region at the same size so the two compare at a glance.
+
+**Capture the after yourself, on the built branch.** Launch the app with the project's own run/launch skill (or the `run` skill), get to the screen the change touches, and screenshot it. A screenshot the user pasted into the chat is almost always the *before*: it shows the bug they asked you to fix, not your fix.
+
+**A before-only Visuals section is a failure, not a partial pass.** It shows the reviewer the broken state and makes them run the branch to see the fix, which is the work the screenshot was meant to save. If you cannot get an after shot (the app won't launch here, the screen needs data or an account you don't have), stop before opening the PR and tell the user what blocked you, so they can capture it or tell you to go ahead without one. Never open the PR with the after shot left as a "reviewer should check" item in the Test Plan.
+
+`gh` cannot attach images, and GitHub's drag-and-drop upload needs a browser session, so don't look for an upload flag. Use the bundled script instead. It commits the files to a side branch `pr-assets/<current-branch>`, with no parent in the code history so it never shows in the PR diff, pushes it with your normal git credentials, and prints one markdown line per file:
 
 ```bash
 <skill-dir>/scripts/pr-screenshots before.png after.png
@@ -124,8 +130,9 @@ If the user asked for the PR to be watched through CI and review, continue with 
 
 ## Visuals
 
-<Mermaid diagram of the change. For UI changes, also the lines that
-scripts/pr-screenshots printed (Step 4b).>
+<Mermaid diagram of the change. For UI changes, also the after screenshot
+(optionally with a matching before), as the lines scripts/pr-screenshots
+printed (Step 4b).>
 
 ​```mermaid
 flowchart TD
@@ -152,7 +159,7 @@ If nothing new is user-invocable, say so.>
 |---|---|
 | Title | Repo convention, says why it matters |
 | Summary | Problem first, then the fix; impact over file list |
-| Visuals | A mermaid diagram of the delta (+ screenshot for UI) |
+| Visuals | A mermaid diagram of the delta (+ an after screenshot for UI, taken from the running branch) |
 | Usage | Concrete invocation or "not user-invocable" |
 | Test Plan | Checklist of automated + manual verification |
 
@@ -168,11 +175,13 @@ If nothing new is user-invocable, say so.>
 - **Opening a second PR for the same branch** — check `gh pr view` first and edit the existing one.
 - **Heredoc PR bodies** — backticks and mermaid fences break; use `--body-file`.
 - **Claiming verified without running tests** — run them in Step 2 first.
+- **Before-only screenshots** — reusing the user's pasted screenshot of the bug and calling it Visuals. The reviewer needs to see the fix; capture the after from the running branch.
 
 ## Red Flags
 
 - About to run `gh pr create` without a mermaid diagram in the body → stop, add it.
 - UI change and you captured a screenshot but the body has no image → run `scripts/pr-screenshots`; "can't attach it" is not true.
+- UI change and the only image is a "before", or the Test Plan says "not yet observed in the running app" → stop. Launch the branch and capture the after, or ask the user before opening.
 - Diagram has two+ subgraphs side by side, uses `LR`, or crams URLs/env vars into node labels → it will overflow horizontally; split it into separate top-down diagrams first.
 - Diagram runs more than ~5 levels deep, or the PR has two+ diagrams → you're overwhelming the reader; trim depth and cut down to a single diagram (keep a second only if it's a true before/after), prose covers the rest.
 - Test Plan with no concrete steps → reviewers can't reproduce; write real steps.
