@@ -79,7 +79,13 @@ When two tiers fit, take the higher one. A new feature with a workflow is a reco
 - **Capture from the built branch yourself.** Launch the app with the project's run/launch skill (or the `run` skill) and go to the screen the change touches. A screenshot the user pasted into the chat shows the bug, so treat it as the *before*. It never stands in for the after.
 - **Show the state that changed.** If the fix is in a hover, an error, a narrow window, dark mode or a long list, capture that state, not the default one. If the change covers several states (both themes, a running and a done row), show each.
 - **Crop to the change.** Use a region a reviewer can read at GitHub's width, not a full 4K desktop with the change in one corner. Before and after use the identical crop.
-- **Make recordings tight.** Keep them 5–20 s, starting at the entry point and ending once the result shows. Cut dead time, keep the cursor visible, and stay under ~10 MB. Record with whatever drives the app (Playwright's `recordVideo`, the cmux or terminal browser, `screencapture -v` on macOS), then convert to GIF (`ffmpeg`, `gifski`). GitHub plays a GIF inline. A video stored in a repo never gets a player. Tested: a bare URL, a markdown link, a `<video>` tag, and `raw.githubusercontent.com` all come out as a plain link or nothing. Only videos uploaded through GitHub's web form play inline. So attach an `.mp4` next to the GIF if quality matters, never in place of it.
+- **Make recordings tight.** Keep them 5–20 s, starting at the entry point and ending once the result shows. Cut dead time, keep the cursor visible, and stay under ~10 MB. Record with whatever drives the app (Playwright's `recordVideo`, the cmux or terminal browser, `screencapture -v` on macOS), then convert to GIF. Build a palette first, or the colours band:
+
+  ```bash
+  ffmpeg -y -i flow.mp4 -vf "fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" flow.gif
+  ```
+
+  Drop `fps` or `scale` if the GIF is over ~10 MB. GitHub plays a GIF inline. A video stored in a repo never gets a player. Tested: a bare URL, a markdown link, a `<video>` tag, and `raw.githubusercontent.com` all come out as a plain link or nothing. Only videos uploaded through GitHub's web form play inline. So attach an `.mp4` next to the GIF if quality matters, never in place of it.
 
 **Half-done media is a failure, not a partial pass.** A before shot with no after, or a still of a flow that only makes sense in motion, makes the reviewer run the branch anyway, which is the work the media was meant to save. If you can't capture the tier the change needs (the app won't launch here, the screen needs data or an account you don't have), stop before opening the PR and tell the user what blocked you. They can capture it, or tell you to go ahead without it. Never open the PR with the capture left as a "reviewer should check" item in the Test Plan.
 
